@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Boti — AI Outreach Dashboard</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">🤖</span>
+    <div>
+      <h1>Boti</h1>
+      <p id="subtitle">AI student outreach &amp; lead conversion</p>
+    </div>
+  </div>
+  <div class="env" id="env-badges"></div>
+</header>
+
+<section class="stats" id="stats"></section>
+
+<section class="pipeline">
+  <h2>Conversion pipeline</h2>
+  <div class="flow" id="flow">
+    <div class="node gray">Student DB</div><span class="arr">→</span>
+    <div class="node purple">AI Agent</div><span class="arr">→</span>
+    <div class="node teal">WhatsApp Outreach</div><span class="arr">→</span>
+    <div class="node blue">Live Conversation</div><span class="arr">→</span>
+    <div class="node green">Email Engine</div><span class="arr">→</span>
+    <div class="node brown">Inactivity Monitor</div><span class="arr">→</span>
+    <div class="node indigo">Dashboard</div>
+  </div>
+  <div class="toolbar">
+    <button onclick="seed()">Seed sample students</button>
+    <button onclick="runInactivity()">Run inactivity monitor</button>
+    <button onclick="recategorize()">Re-categorize leads</button>
+    <button class="ghost" onclick="showCreate()">+ Add student</button>
+    <span id="toast" class="toast"></span>
+  </div>
+</section>
+
+<main class="grid">
+  <section class="panel">
+    <h2>Students <span class="muted" id="count"></span></h2>
+    <div id="students" class="student-list"></div>
+  </section>
+
+  <section class="panel">
+    <div id="detail" class="detail empty">Select a student to view the conversation.</div>
+  </section>
+</main>
+
+<!-- Add-student modal -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <h3>Add student</h3>
+    <input id="m-name" placeholder="Name" />
+    <input id="m-phone" placeholder="Phone (+91...)" />
+    <input id="m-email" placeholder="Email" />
+    <input id="m-interests" placeholder="Interests (e.g. JEE, Data Science)" />
+    <div class="modal-actions">
+      <button onclick="createStudent()">Create</button>
+      <button class="ghost" onclick="hideCreate()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
