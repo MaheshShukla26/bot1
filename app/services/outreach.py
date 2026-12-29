@@ -14,15 +14,22 @@ def send_intro(db: Session, student: models.Student) -> models.Message:
     return messaging.record_outbound(db, student, models.WHATSAPP, body, kind="intro")
 
 
-def handle_inbound(db: Session, student: models.Student, text: str) -> dict:
-    """Live WhatsApp Conversation.
+STOP_WORDS = {"stop", "unsubscribe", "ruko", "band karo", "mat bhejo"}
 
-    Record the student's inbound message, generate an AI reply, send it back,
-    and opportunistically capture goals.
-    """
+
+def handle_inbound(db: Session, student: models.Student, text: str) -> dict:
+    """Live WhatsApp Conversation."""
     messaging.record_inbound(db, student, models.WHATSAPP, text)
 
-    # Capture goals heuristically if we don't have them yet.
+    if text.strip().lower() in STOP_WORDS:
+        student.category = models.COLD
+        student.notes = (student.notes or "") + " [OPTED OUT - Stop]"
+        db.commit()
+        reply_text = "Bilkul! Aapko aage se koi message nahi aayega. Agar kabhi zaroorat ho toh message kar dena. Take care! 🙂"
+        reply_msg = messaging.record_outbound(db, student, models.WHATSAPP, reply_text, kind="reply")
+        db.refresh(student)
+        return {"reply": reply_msg.to_dict(), "student": student.to_dict()}
+
     if not student.goals.strip() and len(text.split()) >= 3:
         student.goals = text.strip()[:400]
         db.commit()

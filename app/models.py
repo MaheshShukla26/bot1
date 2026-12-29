@@ -36,6 +36,9 @@ class Student(Base):
     name: Mapped[str] = mapped_column(String(120))
     phone: Mapped[str] = mapped_column(String(40), default="")
     email: Mapped[str] = mapped_column(String(160), default="")
+    campaign_id: Mapped[int | None] = mapped_column(ForeignKey("campaigns.id"), default=None)
+
+    campaign: Mapped["Campaign | None"] = relationship(back_populates="students")
     interests: Mapped[str] = mapped_column(String(400), default="")
     goals: Mapped[str] = mapped_column(String(400), default="")
 
@@ -69,6 +72,39 @@ class Student(Base):
             "nudged_at": _iso(self.nudged_at),
             "created_at": _iso(self.created_at),
             "message_count": len(self.messages),
+            "campaign_id": self.campaign_id,
+            "campaign_name": self.campaign.name if self.campaign else None,
+        }
+
+
+class Campaign(Base):
+    __tablename__ = "campaigns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    course: Mapped[str] = mapped_column(String(100), default="")
+    intro_message: Mapped[str] = mapped_column(Text, default="")
+    media_type: Mapped[str] = mapped_column(String(16), default="")  # "", "image", "video"
+    media_url: Mapped[str] = mapped_column(Text, default="")
+    media_caption: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), default="draft")  # draft, active, paused, done
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    students: Mapped[list["Student"]] = relationship(back_populates="campaign")
+
+    def to_dict(self) -> dict:
+        total = len(self.students)
+        contacted = sum(1 for s in self.students if s.last_outbound_at)
+        replied = sum(1 for s in self.students if s.last_inbound_at)
+        hot = sum(1 for s in self.students if s.category == HOT)
+        warm = sum(1 for s in self.students if s.category == WARM)
+        return {
+            "id": self.id, "name": self.name, "course": self.course,
+            "intro_message": self.intro_message, "status": self.status,
+            "created_at": _iso(self.created_at),
+            "total": total, "contacted": contacted, "replied": replied,
+            "reply_rate": round(replied / contacted * 100) if contacted else 0,
+            "hot": hot, "warm": warm,
         }
 
 

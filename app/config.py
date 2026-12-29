@@ -8,8 +8,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # AI agent
-    anthropic_api_key: str = ""
-    ai_model: str = "claude-opus-4-8"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     # Channels
     channel_mode: str = "simulation"  # "simulation" | "live"
@@ -24,7 +24,7 @@ class Settings(BaseSettings):
 
     @property
     def ai_enabled(self) -> bool:
-        return bool(self.anthropic_api_key.strip())
+        return bool(self.gemini_api_key.strip())
 
 
 settings = Settings()

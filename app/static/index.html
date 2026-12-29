@@ -3,69 +3,213 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Boti — AI Outreach Dashboard</title>
-<link rel="stylesheet" href="/static/style.css" />
+<title>ABS Foundation — Boti Dashboard</title>
+<link rel="stylesheet" href="/static/style.css?v=4" />
 </head>
 <body>
+
+<!-- Top bar -->
 <header class="topbar">
   <div class="brand">
-    <span class="logo">🤖</span>
+    <div class="brand-icon">A</div>
     <div>
-      <h1>Boti</h1>
-      <p id="subtitle">AI student outreach &amp; lead conversion</p>
+      <h1>ABS Foundation</h1>
+      <p id="subtitle">Boti — AI student outreach engine</p>
     </div>
   </div>
-  <div class="env" id="env-badges"></div>
+  <div class="topbar-right">
+    <div class="wa-status" id="wa-status">
+      <span class="dot"></span>
+      <span class="wa-text">Checking...</span>
+    </div>
+    <div class="env" id="env-badges"></div>
+  </div>
 </header>
 
+<!-- Stats strip -->
 <section class="stats" id="stats"></section>
 
-<section class="pipeline">
-  <h2>Conversion pipeline</h2>
-  <div class="flow" id="flow">
-    <div class="node gray">Student DB</div><span class="arr">→</span>
-    <div class="node purple">AI Agent</div><span class="arr">→</span>
-    <div class="node teal">WhatsApp Outreach</div><span class="arr">→</span>
-    <div class="node blue">Live Conversation</div><span class="arr">→</span>
-    <div class="node green">Email Engine</div><span class="arr">→</span>
-    <div class="node brown">Inactivity Monitor</div><span class="arr">→</span>
-    <div class="node indigo">Dashboard</div>
+<!-- Campaigns strip -->
+<section class="campaigns-section" id="campaigns-section">
+  <div class="campaigns-header">
+    <h2>Campaigns</h2>
+    <button class="btn sm primary" onclick="showCampaignModal()">+ New Campaign</button>
   </div>
-  <div class="toolbar">
-    <button onclick="seed()">Seed sample students</button>
-    <button onclick="runInactivity()">Run inactivity monitor</button>
-    <button onclick="recategorize()">Re-categorize leads</button>
-    <button class="ghost" onclick="showCreate()">+ Add student</button>
+  <div class="campaigns-row" id="campaigns-row">
+    <p class="muted" style="padding:8px">No campaigns yet — create one to start outreach.</p>
+  </div>
+</section>
+
+<!-- Action bar -->
+<section class="action-bar">
+  <div class="action-left">
+    <button class="btn outline" onclick="showBulkImport()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+      Quick import
+    </button>
+    <button class="btn outline" onclick="showCreate()">+ Add student</button>
+    <button class="btn outline" onclick="recategorize()">Re-categorize</button>
+    <button class="btn outline" onclick="runInactivity()">Nudge inactive</button>
+  </div>
+  <div class="action-right">
     <span id="toast" class="toast"></span>
   </div>
 </section>
 
+<!-- Main grid -->
 <main class="grid">
-  <section class="panel">
-    <h2>Students <span class="muted" id="count"></span></h2>
+  <!-- Left: Student list -->
+  <section class="panel student-panel">
+    <div class="panel-header">
+      <h2>Students <span class="muted" id="count"></span></h2>
+      <input type="text" class="search-box" placeholder="Search name or phone..." oninput="onSearch(this.value)" />
+      <div class="filter-row" id="filter-row">
+        <button class="chip active" onclick="filterStudents('all', this)">All</button>
+        <button class="chip" onclick="filterStudents('hot', this)">Hot</button>
+        <button class="chip" onclick="filterStudents('warm', this)">Warm</button>
+        <button class="chip" onclick="filterStudents('cold', this)">Cold</button>
+        <button class="chip" onclick="filterStudents('new', this)">New</button>
+      </div>
+    </div>
+    <div class="bulk-bar" id="bulk-bar" style="display:none">
+      <label class="check-label">
+        <input type="checkbox" id="select-all" onchange="toggleSelectAll(this.checked)" />
+        Select all
+      </label>
+      <span id="selected-count">0 selected</span>
+      <button class="btn sm primary" onclick="bulkOutreach()">Send outreach</button>
+    </div>
     <div id="students" class="student-list"></div>
   </section>
 
-  <section class="panel">
-    <div id="detail" class="detail empty">Select a student to view the conversation.</div>
+  <!-- Right: Detail / Chat -->
+  <section class="panel detail-panel">
+    <div id="detail" class="detail empty">
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+        </div>
+        <p>Select a student to view conversation</p>
+      </div>
+    </div>
   </section>
 </main>
 
-<!-- Add-student modal -->
-<div id="modal" class="modal hidden">
+<!-- Add student modal -->
+<div id="modal-add" class="modal hidden">
   <div class="modal-card">
-    <h3>Add student</h3>
+    <div class="modal-header">
+      <h3>Add student</h3>
+      <button class="btn-close" onclick="hideCreate()">&times;</button>
+    </div>
     <input id="m-name" placeholder="Name" />
-    <input id="m-phone" placeholder="Phone (+91...)" />
-    <input id="m-email" placeholder="Email" />
-    <input id="m-interests" placeholder="Interests (e.g. JEE, Data Science)" />
+    <input id="m-phone" placeholder="Phone (e.g. 9876543210)" />
+    <input id="m-email" placeholder="Email (optional)" />
+    <input id="m-interests" placeholder="Interests (e.g. JEE, MBA, Data Science)" />
     <div class="modal-actions">
-      <button onclick="createStudent()">Create</button>
-      <button class="ghost" onclick="hideCreate()">Cancel</button>
+      <button class="btn primary" onclick="createStudent()">Add student</button>
+      <button class="btn outline" onclick="hideCreate()">Cancel</button>
     </div>
   </div>
 </div>
 
-<script src="/static/app.js"></script>
+<!-- Bulk CSV import modal -->
+<div id="modal-csv" class="modal hidden">
+  <div class="modal-card wide">
+    <div class="modal-header">
+      <h3>Bulk import students</h3>
+      <button class="btn-close" onclick="hideBulkImport()">&times;</button>
+    </div>
+    <p class="modal-desc">Paste student data — one per line. Format: <code>name, phone, interests</code></p>
+    <textarea id="csv-input" rows="10" placeholder="Ravi Kumar, 9876543210, JEE
+Priya Sharma, 8765432109, NEET
+Amit Patel, 7654321098, MBA"></textarea>
+    <div class="modal-actions">
+      <button class="btn primary" onclick="importCSV()">Import all</button>
+      <button class="btn outline" onclick="hideBulkImport()">Cancel</button>
+      <span id="import-status" class="toast"></span>
+    </div>
+  </div>
+</div>
+
+<!-- New Campaign modal -->
+<div id="modal-campaign" class="modal hidden">
+  <div class="modal-card wide">
+    <div class="modal-header">
+      <h3>New Campaign</h3>
+      <button class="btn-close" onclick="hideCampaignModal()">&times;</button>
+    </div>
+    <input id="camp-name" placeholder="Campaign name (e.g. CMA December Batch)" />
+    <select id="camp-course" style="width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:8px;font-size:14px;margin-bottom:10px;background:var(--panel-2);color:var(--text);font-family:inherit">
+      <option value="">Select course</option>
+      <option value="CMA">CMA</option>
+      <option value="CA">CA</option>
+      <option value="CS">CS</option>
+      <option value="Inter">Inter</option>
+      <option value="MBA">MBA</option>
+      <option value="JEE">JEE</option>
+      <option value="NEET">NEET</option>
+      <option value="Data Science">Data Science</option>
+      <option value="Spoken English">Spoken English</option>
+      <option value="UPSC">UPSC</option>
+      <option value="Other">Other</option>
+    </select>
+    <textarea id="camp-message" rows="3" placeholder="Custom intro message (use {name} for student name)
+e.g. Hii {name}! Main Arya hoon, ABS Foundation se. CMA mein interest hai kya?"></textarea>
+    <p class="modal-desc" style="margin-top:8px;margin-bottom:4px;font-weight:600">Attach media (optional):</p>
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <select id="camp-media-type" style="width:120px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--panel-2);color:var(--text);font-family:inherit">
+        <option value="">No media</option>
+        <option value="image">Image</option>
+        <option value="video">Video</option>
+      </select>
+      <input id="camp-media-url" placeholder="Media URL (https://...)" style="flex:1" />
+    </div>
+    <input id="camp-media-caption" placeholder="Media caption (optional)" />
+    <p class="modal-desc">Phone numbers — one per line:</p>
+    <textarea id="camp-phones" rows="8" placeholder="9876543210
+8765432109
+7654321098
+..."></textarea>
+    <div class="modal-actions">
+      <button class="btn primary" onclick="createCampaign()">Create campaign</button>
+      <button class="btn outline" onclick="hideCampaignModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Outreach modal (text / image / video) -->
+<div id="modal-outreach" class="modal hidden">
+  <div class="modal-card wide">
+    <div class="modal-header">
+      <h3>Send outreach</h3>
+      <button class="btn-close" onclick="hideOutreachModal()">&times;</button>
+    </div>
+    <div class="outreach-tabs">
+      <button class="tab active" onclick="switchOutreachTab('text', this)">Text</button>
+      <button class="tab" onclick="switchOutreachTab('image', this)">Image</button>
+      <button class="tab" onclick="switchOutreachTab('video', this)">Video</button>
+    </div>
+    <div id="outreach-text" class="outreach-content">
+      <p class="modal-desc">Arya will auto-generate a personalized intro message for each student.</p>
+    </div>
+    <div id="outreach-image" class="outreach-content" style="display:none">
+      <input id="img-url" placeholder="Image URL (https://...)" />
+      <input id="img-caption" placeholder="Caption (optional)" />
+      <p class="modal-desc">Image + caption WhatsApp pe bheja jayega.</p>
+    </div>
+    <div id="outreach-video" class="outreach-content" style="display:none">
+      <input id="vid-url" placeholder="Video URL (https://...)" />
+      <input id="vid-caption" placeholder="Caption (optional)" />
+      <p class="modal-desc">Video + caption WhatsApp pe bheja jayega.</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn primary" id="outreach-send-btn" onclick="sendOutreachModal()">Send to selected</button>
+      <button class="btn outline" onclick="hideOutreachModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js?v=5"></script>
 </body>
 </html>

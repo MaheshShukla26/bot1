@@ -1,17 +1,14 @@
 """Messaging channels (WhatsApp, SMS, Email).
 
-Each channel implements a common ``send`` interface. In ``simulation`` mode
-nothing leaves the machine -- delivery is logged and reported as successful so
-the full outreach flow can run end to end without provider accounts. Swap in
-real providers (Twilio, WhatsApp Business API, SMTP) inside the respective
-modules and flip CHANNEL_MODE=live.
+Uses Fast2SMS Official WhatsApp Business API for WhatsApp messaging.
+100k messages/day, zero ban risk, template-based outreach.
 """
 from .base import Channel, DeliveryResult
-from .whatsapp import WhatsAppChannel
+from .fast2sms_whatsapp import Fast2SMSWhatsAppChannel
 from .sms import SMSChannel
 from .email import EmailChannel
 
-whatsapp = WhatsAppChannel()
+whatsapp = Fast2SMSWhatsAppChannel()
 sms = SMSChannel()
 email = EmailChannel()
 
