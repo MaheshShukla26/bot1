@@ -88,7 +88,8 @@ MAX_ATTEMPTS_NO_REPLY = 2
 
 
 def should_skip_student(db, student_model, student) -> bool:
-    if student.notes and "[OPTED OUT" in student.notes:
+    notes = getattr(student, "notes", "") or ""
+    if "[OPTED OUT" in notes:
         return True
     outbound_count = 0
     has_reply = False
