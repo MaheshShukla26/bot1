@@ -1,4 +1,9 @@
-"""Webhook listener for Fast2SMS / Meta WhatsApp Business API incoming messages."""
+"""Webhook listener for Fast2SMS WhatsApp Business API incoming messages.
+
+Handles both:
+1. Fast2SMS custom webhook format (delivery reports, status updates)
+2. Meta Cloud API webhook format (incoming messages)
+"""
 from __future__ import annotations
 
 import logging
@@ -18,8 +23,6 @@ _processed_ids: set[str] = set()
 _last_reply: dict[str, float] = {}
 COOLDOWN = 15
 
-STOP_WORDS = {"stop", "unsubscribe", "ruko", "band karo", "mat bhejo"}
-
 
 def verify_webhook(mode: str, token: str, challenge: str) -> str | None:
     if mode == "subscribe" and token == WEBHOOK_VERIFY_TOKEN:
@@ -30,20 +33,51 @@ def verify_webhook(mode: str, token: str, challenge: str) -> str | None:
 
 
 def handle_webhook(payload: dict) -> None:
-    if payload.get("object") != "whatsapp_business_account":
+    # --- Meta Cloud API format ---
+    if payload.get("object") == "whatsapp_business_account":
+        for entry in payload.get("entry", []):
+            for change in entry.get("changes", []):
+                value = change.get("value", {})
+                if "messages" in value:
+                    for msg in value["messages"]:
+                        _handle_message(msg, value.get("contacts", []))
+                if "statuses" in value:
+                    for status in value["statuses"]:
+                        _handle_meta_status(status)
         return
 
-    for entry in payload.get("entry", []):
-        for change in entry.get("changes", []):
-            value = change.get("value", {})
+    # --- Fast2SMS custom webhook format ---
+    if "request_id" in payload:
+        _handle_fast2sms_webhook(payload)
+        return
 
-            if "messages" in value:
-                for msg in value["messages"]:
-                    _handle_message(msg, value.get("contacts", []))
+    log.info("Unknown webhook payload: %s", str(payload)[:200])
 
-            if "statuses" in value:
-                for status in value["statuses"]:
-                    _handle_status(status)
+
+def _handle_fast2sms_webhook(data: dict) -> None:
+    status = data.get("status", "")
+    mobile = data.get("mobile", "")
+    description = data.get("description", "")
+    msg_type = data.get("type", "")
+    request_id = data.get("request_id", "")
+
+    # Incoming message from student
+    if msg_type == "incoming" or msg_type == "message":
+        text = data.get("description", "") or data.get("message", "")
+        if text and mobile:
+            log.info("Fast2SMS incoming from %s: %s", mobile, text[:80])
+            _process_incoming(mobile, text, "")
+        return
+
+    # Delivery status update
+    if status in ("delivered", "read", "sent"):
+        log.debug("Fast2SMS delivery: %s to %s — %s", status, mobile, description)
+    elif status == "failed":
+        reason = data.get("failure_reason", "unknown")
+        log.warning("Fast2SMS delivery FAILED to %s: %s — %s", mobile, reason, description)
+    else:
+        log.info("Fast2SMS webhook: type=%s status=%s mobile=%s req=%s",
+                 msg_type, status, mobile, request_id)
 
 
 def _handle_message(msg: dict, contacts: list[dict]) -> None:
@@ -85,9 +119,11 @@ def _handle_message(msg: dict, contacts: list[dict]) -> None:
             break
 
     log.info("Incoming WhatsApp from %s (%s): %s", phone, sender_name, text[:80])
-
     mark_as_read(msg_id)
+    _process_incoming(phone, text.strip(), sender_name)
 
+
+def _process_incoming(phone: str, text: str, sender_name: str) -> None:
     now = time.time()
     in_cooldown = phone in _last_reply and (now - _last_reply[phone]) < COOLDOWN
 
@@ -116,10 +152,10 @@ def _handle_message(msg: dict, contacts: list[dict]) -> None:
 
         if in_cooldown:
             from . import messaging
-            messaging.record_inbound(db, student, models.WHATSAPP, text.strip())
+            messaging.record_inbound(db, student, models.WHATSAPP, text)
             log.info("Cooldown: message recorded for %s but reply skipped", phone)
         else:
-            outreach.handle_inbound(db, student, text.strip())
+            outreach.handle_inbound(db, student, text)
             _last_reply[phone] = time.time()
             log.info("Auto-reply sent to %s", phone)
     except Exception as exc:
@@ -128,7 +164,7 @@ def _handle_message(msg: dict, contacts: list[dict]) -> None:
         db.close()
 
 
-def _handle_status(status: dict) -> None:
+def _handle_meta_status(status: dict) -> None:
     status_val = status.get("status", "")
     recipient = status.get("recipient_id", "")
     if status_val == "failed":
