@@ -33,7 +33,9 @@ def verify_webhook(mode: str, token: str, challenge: str) -> str | None:
 
 
 def handle_webhook(payload: dict) -> None:
-    # --- Meta Cloud API format ---
+    log.info("Webhook received: %s", str(payload)[:300])
+
+    # --- Meta Cloud API format (META DIRECT) ---
     if payload.get("object") == "whatsapp_business_account":
         for entry in payload.get("entry", []):
             for change in entry.get("changes", []):
@@ -46,38 +48,48 @@ def handle_webhook(payload: dict) -> None:
                         _handle_meta_status(status)
         return
 
-    # --- Fast2SMS custom webhook format ---
-    if "request_id" in payload:
-        _handle_fast2sms_webhook(payload)
+    # --- Fast2SMS Standard Webhook: incoming message ---
+    webhook_type = payload.get("webhook_type", "")
+    if webhook_type == "incoming_message":
+        phone = payload.get("from", "")
+        text = payload.get("body", "")
+        msg_type = payload.get("message_type", "")
+        msg_id = payload.get("message_id", "")
+
+        if msg_id and msg_id in _processed_ids:
+            return
+        if msg_id:
+            _processed_ids.add(msg_id)
+
+        if not text and msg_type == "button":
+            text = payload.get("body", "")
+
+        if phone and text:
+            log.info("Fast2SMS incoming from %s: %s", phone, text[:80])
+            _process_incoming(phone, text.strip(), "")
         return
 
-    log.info("Unknown webhook payload: %s", str(payload)[:200])
+    # --- Fast2SMS Standard Webhook: delivery report ---
+    if "request_id" in payload:
+        _handle_fast2sms_dlr(payload)
+        return
+
+    log.info("Unknown webhook payload: %s", str(payload)[:300])
 
 
-def _handle_fast2sms_webhook(data: dict) -> None:
+def _handle_fast2sms_dlr(data: dict) -> None:
     status = data.get("status", "")
     mobile = data.get("mobile", "")
     description = data.get("description", "")
-    msg_type = data.get("type", "")
     request_id = data.get("request_id", "")
 
-    # Incoming message from student
-    if msg_type == "incoming" or msg_type == "message":
-        text = data.get("description", "") or data.get("message", "")
-        if text and mobile:
-            log.info("Fast2SMS incoming from %s: %s", mobile, text[:80])
-            _process_incoming(mobile, text, "")
-        return
-
-    # Delivery status update
     if status in ("delivered", "read", "sent"):
-        log.debug("Fast2SMS delivery: %s to %s — %s", status, mobile, description)
+        log.debug("Fast2SMS delivery: %s to %s", status, mobile)
     elif status == "failed":
         reason = data.get("failure_reason", "unknown")
         log.warning("Fast2SMS delivery FAILED to %s: %s — %s", mobile, reason, description)
     else:
-        log.info("Fast2SMS webhook: type=%s status=%s mobile=%s req=%s",
-                 msg_type, status, mobile, request_id)
+        log.info("Fast2SMS DLR: status=%s mobile=%s req=%s", status, mobile, request_id)
 
 
 def _handle_message(msg: dict, contacts: list[dict]) -> None:
