@@ -466,6 +466,11 @@ def whatsapp_status():
     }
 
 
+@app.get("/health")
+def health():
+    return {"status": "alive", "api": "Fast2SMS Official WhatsApp API"}
+
+
 @app.post("/api/seed")
 def seed_endpoint(reset: bool = False, db: Session = Depends(get_db)):
     added = seed_module.seed(reset=reset)
