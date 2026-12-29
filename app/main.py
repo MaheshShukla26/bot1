@@ -471,6 +471,32 @@ def health():
     return {"status": "alive", "api": "Fast2SMS Official WhatsApp API"}
 
 
+@app.post("/api/test-template-send")
+def test_template_send(db: Session = Depends(get_db)):
+    from .channels import whatsapp as wa
+    try:
+        s = db.query(models.Student).filter(models.Student.last_outbound_at.is_(None)).first()
+        if not s:
+            return {"error": "no unsent student"}
+        course = s.interests or "CMA Inter"
+        result = wa.send_template(s.phone, send_queue.DEFAULT_TEMPLATE, params=[course])
+        if result.ok:
+            s.last_outbound_at = models.utcnow()
+            s.last_activity_at = models.utcnow()
+            msg = models.Message(
+                student_id=s.id, channel=models.WHATSAPP,
+                direction=models.OUTBOUND,
+                body=f"[Template: {send_queue.DEFAULT_TEMPLATE}] {course} outreach",
+                kind="intro", simulated=0,
+            )
+            db.add(msg)
+            db.commit()
+        return {"student": s.name, "phone": s.phone, "ok": result.ok, "detail": result.detail,
+                "template": send_queue.DEFAULT_TEMPLATE}
+    except Exception as e:
+        return {"error": str(e)}
+
+
 @app.post("/api/seed")
 def seed_endpoint(reset: bool = False, db: Session = Depends(get_db)):
     added = seed_module.seed(reset=reset)
