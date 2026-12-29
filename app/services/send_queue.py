@@ -27,7 +27,7 @@ STOP_PHRASE = "\n\n_(Agar aap ye messages nahi chahte toh 'Stop' likhe)_"
 
 STATE_FILE = Path(os.getenv("BOTI_DATA_DIR", ".")) / "send_state.json"
 
-DEFAULT_TEMPLATE = "cma_admission_intro"
+DEFAULT_TEMPLATE = "abs_student_outreach_en"
 FOLLOWUP_TEMPLATE = "cma_followup"
 
 
@@ -222,11 +222,11 @@ async def _worker() -> None:
                     result = wa.send_template(
                         s.phone,
                         job.template_name,
-                        params=[first_name, course],
+                        params=[course],
                     )
 
                     if result.ok:
-                        body = f"[Template: {job.template_name}] Hi {first_name}! ABS Studies Foundation mein CMA {course} ke liye admissions open hain."
+                        body = f"[Template: {job.template_name}] ABS Studies Foundation — {course} outreach sent."
                         msg = models.Message(
                             student_id=s.id, channel=models.WHATSAPP,
                             direction=models.OUTBOUND, body=body,
