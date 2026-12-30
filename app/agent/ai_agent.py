@@ -15,7 +15,7 @@ from ..config import settings
 log = logging.getLogger("boti.agent")
 
 _GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
-_GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash-lite")
+_GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 _GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
 
 SYSTEM_PROMPT = """Tu Arya hai — {institute} ki top female admissions counselor. Tu WhatsApp pe students se baat karti hai bilkul ek real ladki ki tarah. Tu ek experienced sales counselor hai jo har student ko samajhti hai aur unke doubts solve karke enroll karati hai.

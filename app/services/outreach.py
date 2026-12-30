@@ -16,6 +16,23 @@ def send_intro(db: Session, student: models.Student) -> models.Message:
 
 STOP_WORDS = {"stop", "unsubscribe", "ruko", "band karo", "mat bhejo"}
 
+REJECTION_PHRASES = [
+    "not interested", "nahi chahiye", "nhi chahiye", "don't message",
+    "don't interrupt", "mat bhejo", "disturb mat", "leave me alone",
+    "please stop", "not wanted", "don't want", "nahi chaiye",
+    "interested nahi", "interest nahi",
+]
+
+
+def _count_rejections(student: models.Student) -> int:
+    count = 0
+    for m in student.messages:
+        if m.direction == models.INBOUND:
+            low = m.body.lower()
+            if any(p in low for p in REJECTION_PHRASES):
+                count += 1
+    return count
+
 
 def handle_inbound(db: Session, student: models.Student, text: str) -> dict:
     """Live WhatsApp Conversation."""
@@ -23,9 +40,20 @@ def handle_inbound(db: Session, student: models.Student, text: str) -> dict:
 
     if text.strip().lower() in STOP_WORDS:
         student.category = models.COLD
-        student.notes = (student.notes or "") + " [OPTED OUT - Stop]"
+        notes = getattr(student, "notes", "") or ""
+        student.notes = notes + " [OPTED OUT - Stop]"
         db.commit()
         reply_text = "Bilkul! Aapko aage se koi message nahi aayega. Agar kabhi zaroorat ho toh message kar dena. Take care! 🙂"
+        reply_msg = messaging.record_outbound(db, student, models.WHATSAPP, reply_text, kind="reply")
+        db.refresh(student)
+        return {"reply": reply_msg.to_dict(), "student": student.to_dict()}
+
+    if _count_rejections(student) >= 2:
+        student.category = models.COLD
+        notes = getattr(student, "notes", "") or ""
+        student.notes = notes + " [OPTED OUT - Repeated rejection]"
+        db.commit()
+        reply_text = "Koi baat nahi! Jab bhi zaroorat ho, yaad rakhna — Arya hamesha hai. Take care! 🙂"
         reply_msg = messaging.record_outbound(db, student, models.WHATSAPP, reply_text, kind="reply")
         db.refresh(student)
         return {"reply": reply_msg.to_dict(), "student": student.to_dict()}
