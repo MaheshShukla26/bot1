@@ -159,6 +159,15 @@ def create_student(payload: schemas.StudentCreate, db: Session = Depends(get_db)
     return s.to_dict()
 
 
+@app.delete("/api/students/{student_id}")
+def delete_student(student_id: int, db: Session = Depends(get_db)):
+    s = _get_student(db, student_id)
+    db.query(models.Message).filter(models.Message.student_id == student_id).delete()
+    db.delete(s)
+    db.commit()
+    return {"deleted": student_id}
+
+
 @app.get("/api/students/{student_id}")
 def get_student(student_id: int, db: Session = Depends(get_db)):
     s = _get_student(db, student_id)
